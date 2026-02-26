@@ -1,21 +1,37 @@
 #!/bin/bash
 # 多 Agent 团队一键生成 - 纯 Shell 实现，无额外依赖
-# 用法: 复制 team-config.sh 到目标目录并编辑，然后执行: bash bootstrap-multi-agent.sh
-#       或: bash /path/to/bootstrap-multi-agent.sh  (会读取同目录下的 team-config.sh)
+# 用法: bash bootstrap-multi-agent.sh <目标目录>
+#       目标目录可不存在（会自动创建）；若目标目录无 team-config.sh 会自动从本仓库复制。
 
 set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET_DIR="$SCRIPT_DIR"
 CONFIG_FILE="$SCRIPT_DIR/team-config.sh"
 
-# 若传入目录参数则使用为目标目录
-[[ -n "$1" && -d "$1" ]] && TARGET_DIR="$(cd "$1" && pwd)"
-# 若目标目录有 team-config.sh 则优先使用
-[[ -f "$TARGET_DIR/team-config.sh" ]] && CONFIG_FILE="$TARGET_DIR/team-config.sh"
+# 若传入目录参数则使用为目标目录（不存在则创建）
+if [[ -n "$1" ]]; then
+  if [[ ! -d "$1" ]]; then
+    mkdir -p "$1" && echo "已创建目标目录: $1"
+  fi
+  TARGET_DIR="$(cd "$1" && pwd)"
+fi
+
+# 若目标目录有 team-config.sh 则使用；否则从模板复制到目标目录并写入 TEMPLATE_DIR
+if [[ -f "$TARGET_DIR/team-config.sh" ]]; then
+  CONFIG_FILE="$TARGET_DIR/team-config.sh"
+else
+  if [[ "$TARGET_DIR" != "$SCRIPT_DIR" ]] && [[ -f "$SCRIPT_DIR/team-config.sh" ]]; then
+    sed "s|^TEMPLATE_DIR=.*|TEMPLATE_DIR=\"$SCRIPT_DIR\"|" "$SCRIPT_DIR/team-config.sh" > "$TARGET_DIR/team-config.sh"
+    CONFIG_FILE="$TARGET_DIR/team-config.sh"
+    echo "已复制 team-config.sh 到目标目录（TEMPLATE_DIR 已设为当前模板路径）"
+  fi
+fi
 
 if [[ ! -f "$CONFIG_FILE" ]]; then
   echo "错误: 找不到 team-config.sh"
-  echo "请从模板复制: cp $SCRIPT_DIR/team-config.sh $TARGET_DIR/"
+  echo "用法: bash $SCRIPT_DIR/bootstrap-multi-agent.sh <目标目录>"
+  echo "  示例: bash bootstrap-multi-agent.sh ../MyProject   # 在 MyProject 中生成配置与工作区"
+  echo "  若目标目录无 team-config.sh，将自动复制；生成后请编辑其中的 API Key、飞书 appId/appSecret。"
   exit 1
 fi
 
@@ -26,6 +42,20 @@ if [[ -n "$TEMPLATE_DIR" ]]; then
   TEMPLATE_DIR="$(cd "$TARGET_DIR" && cd "$TEMPLATE_DIR" 2>/dev/null && pwd)" || TEMPLATE_DIR="$SCRIPT_DIR"
 else
   TEMPLATE_DIR="$SCRIPT_DIR"
+fi
+
+# 校验模板目录是否含有效内容（避免把目标目录当模板导致专家目录为空）
+if [[ ! -f "$TEMPLATE_DIR/workspace/AGENTS.md" ]]; then
+  if [[ -f "$SCRIPT_DIR/workspace/AGENTS.md" ]] && [[ "$SCRIPT_DIR" != "$TARGET_DIR" ]]; then
+    echo "提示: 当前模板目录无效（缺 workspace/AGENTS.md），改用脚本所在目录为模板: $SCRIPT_DIR"
+    TEMPLATE_DIR="$SCRIPT_DIR"
+  else
+    echo "错误: 未找到有效模板目录。"
+    echo "  当前解析的模板目录: $TEMPLATE_DIR"
+    echo "  若您是在目标目录（如 SM13_Project_Team）内执行本脚本，请在 team-config.sh 中设置 TEMPLATE_DIR 指向 multi-agent-template 根目录（例如: TEMPLATE_DIR=../multi-agent-template），然后重新运行。"
+    echo "  若从模板仓库执行并传入目标目录，例如: bash /path/to/multi-agent-template/bootstrap-multi-agent.sh /path/to/SM13_Project_Team ，则无需设置 TEMPLATE_DIR。"
+    exit 1
+  fi
 fi
 
 echo "目标目录: $TARGET_DIR"
@@ -121,6 +151,7 @@ cat >> "$TARGET_DIR/openclaw.json" << FEISHU
       "enabled": true,
       "dmPolicy": "open",
       "groupPolicy": "open",
+      "allowFrom": ["*"],
       "accounts": {
 FEISHU
 
@@ -223,13 +254,26 @@ cat > "$TARGET_DIR/workspace/HEARTBEAT.md" << HEART
 # - 飞书机器人/通道是否有异常
 HEART
 
-# 复制并替换模板中的协调员/培姐
+# 复制并替换模板中的协调员/三哥/专家名/项目名（PROJECT_NAME 可选，如「智能硬件研发项目」）
+PROJECT_NAME="${PROJECT_NAME:-Android 项目}"
 for f in AGENTS.md SOUL.md BOOTSTRAP.md TOOLS.md SKILL.md; do
   if [[ -f "$TEMPLATE_DIR/workspace/$f" ]]; then
-    sed -e "s/小培培/$COORDINATOR_NAME/g" -e "s/培姐/$OWNER_TITLE/g" -e "s/赵培培/$OWNER_NAME/g" -e "s/技咖、师咖、测咖、数咖/$EXPERT_NAMES/g" \
+    sed -e "s/三三/$COORDINATOR_NAME/g" -e "s/三哥/$OWNER_TITLE/g" -e "s/张三/$OWNER_NAME/g" -e "s/技咖、师咖、测咖、数咖/$EXPERT_NAMES/g" -e "s/Android 项目/$PROJECT_NAME/g" \
       "$TEMPLATE_DIR/workspace/$f" > "$TARGET_DIR/workspace/$f"
   fi
 done
+if [[ -f "$TEMPLATE_DIR/workspace/IDENTITY.md" ]]; then
+  sed -e "s/三三/$COORDINATOR_NAME/g" -e "s/三哥/$OWNER_TITLE/g" -e "s/张三/$OWNER_NAME/g" -e "s/技咖、师咖、测咖、数咖/$EXPERT_NAMES/g" -e "s/Android 项目/$PROJECT_NAME/g" \
+    "$TEMPLATE_DIR/workspace/IDENTITY.md" > "$TARGET_DIR/workspace/IDENTITY.md"
+fi
+if [[ -f "$TEMPLATE_DIR/workspace/USER.md" ]]; then
+  sed -e "s/三三/$COORDINATOR_NAME/g" -e "s/三哥/$OWNER_TITLE/g" -e "s/张三/$OWNER_NAME/g" -e "s/技咖、师咖、测咖、数咖/$EXPERT_NAMES/g" -e "s/Android 项目/$PROJECT_NAME/g" \
+    "$TEMPLATE_DIR/workspace/USER.md" > "$TARGET_DIR/workspace/USER.md"
+fi
+if [[ -f "$TEMPLATE_DIR/workspace/HEARTBEAT.md" ]]; then
+  sed -e "s/三三/$COORDINATOR_NAME/g" -e "s/三哥/$OWNER_TITLE/g" -e "s/张三/$OWNER_NAME/g" -e "s/技咖、师咖、测咖、数咖/$EXPERT_NAMES/g" -e "s/Android 项目/$PROJECT_NAME/g" \
+    "$TEMPLATE_DIR/workspace/HEARTBEAT.md" > "$TARGET_DIR/workspace/HEARTBEAT.md"
+fi
 echo "✓ workspace/ (协调员工作区)"
 
 # 各专家工作区
@@ -242,7 +286,7 @@ while IFS='|' read -ra BLOCK; do
     mkdir -p "$TARGET_DIR/workspace-$id/memory"
     for f in IDENTITY.md USER.md SOUL.md AGENTS.md TOOLS.md BOOTSTRAP.md HEARTBEAT.md; do
       if [[ -f "$TEMPLATE_DIR/workspace-$id/$f" ]]; then
-        sed -e "s/小培培/$COORDINATOR_NAME/g" -e "s/培姐/$OWNER_TITLE/g" -e "s/赵培培/$OWNER_NAME/g" \
+        sed -e "s/三三/$COORDINATOR_NAME/g" -e "s/三哥/$OWNER_TITLE/g" -e "s/张三/$OWNER_NAME/g" \
           "$TEMPLATE_DIR/workspace-$id/$f" > "$TARGET_DIR/workspace-$id/$f"
       fi
     done
@@ -253,11 +297,13 @@ while IFS='|' read -ra BLOCK; do
   done
 done <<< "$EXPERTS"
 
-# Agent.md
+# Agent.md（TEAM_THEME/TEAM_DESC 可选，用于研发等非 Android 团队）
+TEAM_THEME="${TEAM_THEME:-Android专业团队}"
+TEAM_DESC="${TEAM_DESC:-Android Framework专业服务团队，为${OWNER_TITLE}（${OWNER_NAME}）领导的Android项目提供全方位技术支持。}"
 AGENT_MD="$TARGET_DIR/agents/Agent.md"
 TODAY=$(date +%Y-%m-%d 2>/dev/null || date -u +%Y-%m-%d)
 cat > "$AGENT_MD" << AGMD
-# Android专业团队Agent管理文档
+# ${TEAM_THEME}Agent管理文档
 
 **版本**: 1.0
 **维护者**: $COORDINATOR_NAME (团队协调员)
@@ -268,7 +314,7 @@ cat > "$AGENT_MD" << AGMD
 ## 🏢 团队介绍
 
 ### **团队定位**
-Android Framework专业服务团队，为${OWNER_TITLE}（${OWNER_NAME}）领导的Android项目提供全方位技术支持。
+${TEAM_DESC}
 
 ### **核心价值观**
 - **专业**：以深度技术能力为核心竞争力

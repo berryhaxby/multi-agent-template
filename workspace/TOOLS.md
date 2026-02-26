@@ -2,25 +2,11 @@
 
 技能定义「工具怎么用」，本文件记**本环境**的专属信息。
 
-## Android 团队 · 小培培相关
+## Android 团队 · 三三相关
 
-### 专家工作区与技能目录
+### 专家列表与工作区
 
-| 角色 | 工作区目录 | 技能子目录 | 飞书机器人名 | 用途 |
-|------|------------|------------|--------------|------|
-| 技咖 | `../workspace-jika/` | `android-framework-expert/` | 技咖 | 技术深度问题、Framework/HAL/显示/Binder |
-| 师咖 | `../workspace-shika/` | `tech-training-expert/` | 师咖 | 技术培训、知识传递、培训材料 |
-| 测咖 | `../workspace-ceka/` | `test-solution-expert/` | 测咖 | 测试方案、用例、自动化测试 |
-| 数咖 | `../workspace-shuka/` | `reporting-data-expert/` | 数咖 | 数据对比、可视化、汇报 |
-
-### 飞书机器人 App ID
-
-- 技咖: `cli_a914e9d769f91bd6`
-- 师咖: `cli_a914ea055279dbcc`
-- 测咖: `cli_a914ea54fd389bd7`
-- 数咖: `cli_a914ea656ff91bb6`
-
-_App Secret 等敏感信息勿写在此；仅存于实际运行环境的配置中。_
+专家 ID、工作区路径（`workspace-{id}/`）、技能子目录及飞书机器人以 **team-config.sh** 与 **../agents/Agent.md** 为准；生成后可在本处补充本环境专属路径或昵称。飞书 App ID / App Secret 等敏感信息仅存于运行环境配置，勿写在此。
 
 ### 配置与日志路径（参考 `../agents/Agent.md`，实际以部署环境为准）
 
